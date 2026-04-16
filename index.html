@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Fast Tracker · 66 Days</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#1a1410;--paper:#f5f0e8;--gold:#c9a84c;--rust:#8b4513;--mist:#d4cfc5;--done:#5a7a5a;}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{background:var(--paper);color:var(--ink);font-family:'Cormorant Garamond',serif;min-height:100vh;}
+
+  /* NAME SCREEN */
+  .name-screen{position:fixed;inset:0;background:var(--paper);z-index:600;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;gap:20px;}
+  .name-screen.hidden{display:none;}
+  .ns-logo{font-size:11px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace;}
+  .name-screen h2{font-size:32px;font-weight:300;text-align:center;}
+  .ns-intro{font-size:15px;font-style:italic;color:var(--rust);opacity:.7;text-align:center;max-width:280px;line-height:1.6;}
+  .ns-field{width:100%;max-width:320px;display:flex;flex-direction:column;gap:6px;}
+  .ns-field label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;color:var(--rust);opacity:.7;}
+  .ns-field input{width:100%;padding:14px;border:1px solid var(--mist);background:transparent;color:var(--ink);font-family:'Cormorant Garamond',serif;font-size:20px;outline:none;text-align:center;}
+  .ns-field input:focus{border-color:var(--gold);}
+  .ns-btn{width:100%;max-width:320px;padding:16px;background:var(--ink);color:var(--paper);border:none;font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:300;letter-spacing:2px;cursor:pointer;}
+
+  /* SYNC BAR */
+  .sync-bar{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 16px;background:rgba(201,168,76,.07);border-bottom:1px solid rgba(201,168,76,.2);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--rust);}
+  .sync-dot{width:7px;height:7px;border-radius:50%;background:var(--mist);flex-shrink:0;transition:background .4s;}
+  .sync-dot.syncing{background:var(--gold);animation:pulse 1s infinite;}
+  .sync-dot.synced{background:var(--done);}
+  .sync-dot.offline{background:var(--rust);}
+  .sync-dot.error{background:#c0392b;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* OFFLINE BANNER */
+  .offline-banner{display:none;background:#fff8e1;border-bottom:1px solid #f0c040;padding:8px 16px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8b6914;letter-spacing:.5px;}
+  .offline-banner.show{display:block;}
+
+  .header{padding:32px 24px 18px;text-align:center;border-bottom:1px solid var(--mist);position:relative;}
+  .header::after{content:'';position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);width:60px;height:2px;background:var(--gold);}
+  .title{font-size:11px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace;font-weight:300;margin-bottom:8px;}
+  h1{font-size:40px;font-weight:300;line-height:1;color:var(--ink);margin-bottom:4px;}
+  .subtitle{font-size:15px;font-style:italic;color:var(--rust);opacity:.7;}
+
+  .progress-section{padding:28px 24px 20px;display:flex;flex-direction:column;align-items:center;gap:16px;}
+  .arc-wrap{position:relative;width:170px;height:170px;}
+  .arc-wrap svg{transform:rotate(-90deg);}
+  .arc-bg{fill:none;stroke:var(--mist);stroke-width:6;}
+  .arc-fill{fill:none;stroke:var(--gold);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .6s ease;}
+  .arc-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .arc-num{font-size:50px;font-weight:300;line-height:1;color:var(--ink);}
+  .arc-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace;}
+  .stats-row{display:flex;gap:28px;}
+  .stat{text-align:center;}
+  .stat-val{font-size:22px;font-weight:300;color:var(--ink);display:block;}
+  .stat-key{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--rust);font-family:'JetBrains Mono',monospace;opacity:.7;}
+  .last-update{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--rust);opacity:.5;text-align:center;padding:0 24px 12px;min-height:20px;}
+
+  .log-wrap{padding:0 24px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .btn-log{width:100%;max-width:340px;padding:17px;background:var(--ink);color:var(--paper);border:none;font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:300;letter-spacing:2px;cursor:pointer;position:relative;overflow:hidden;transition:background .2s;}
+  .btn-log::before{content:'';position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:transform .3s ease;}
+  .btn-log:active::before{transform:scaleX(1);}
+  .btn-log span{position:relative;z-index:1;}
+  .btn-log.done-today{background:var(--done);}
+  .btn-secondary{width:100%;max-width:340px;padding:11px;background:transparent;color:var(--rust);border:1px solid var(--mist);font-family:'Cormorant Garamond',serif;font-size:15px;cursor:pointer;}
+  .date-display{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--rust);opacity:.55;}
+
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(26,20,16,.65);z-index:200;align-items:flex-end;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--paper);width:100%;max-width:480px;padding:28px 24px 48px;border-top:2px solid var(--gold);animation:slideUp .25s ease;}
+  @keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal-tag{font-size:11px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace;margin-bottom:10px;}
+  .modal h2{font-size:26px;font-weight:300;margin-bottom:8px;}
+  .modal-hint{font-size:13px;font-style:italic;color:var(--rust);opacity:.65;margin-bottom:18px;line-height:1.5;}
+  .field-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;color:var(--rust);opacity:.7;margin-bottom:6px;display:block;}
+  .date-input{width:100%;padding:13px;border:1px solid var(--mist);background:transparent;color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:16px;margin-bottom:18px;outline:none;}
+  .date-input:focus{border-color:var(--gold);}
+  .modal-actions{display:flex;gap:10px;}
+  .btn-confirm{flex:1;padding:13px;background:var(--ink);color:var(--paper);border:none;font-family:'Cormorant Garamond',serif;font-size:16px;cursor:pointer;}
+  .btn-cancel{padding:13px 18px;background:transparent;color:var(--ink);border:1px solid var(--mist);font-family:'Cormorant Garamond',serif;font-size:16px;cursor:pointer;}
+
+  .section-label{padding:0 24px 10px;font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);font-family:'JetBrains Mono',monospace;}
+  .grid-wrap{padding:0 24px;margin-bottom:28px;}
+  .grid{display:grid;grid-template-columns:repeat(11,1fr);gap:5px;}
+  .cell{aspect-ratio:1;border:1px solid var(--mist);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--mist);border-radius:2px;transition:all .2s;}
+  .cell.completed{background:var(--done);border-color:var(--done);color:#fff;}
+  .cell.today-cell{border-color:var(--gold);color:var(--gold);}
+  .cell.completed.today-cell{background:var(--gold);border-color:var(--gold);}
+
+  .log-section{padding:0 24px 80px;}
+  .log-list{display:flex;flex-direction:column;}
+  .log-item{display:flex;align-items:center;padding:11px 0;border-bottom:1px solid var(--mist);animation:fadeIn .3s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+  .log-day{font-size:21px;font-weight:300;color:var(--ink);min-width:42px;}
+  .log-meta{flex:1;padding:0 8px;}
+  .log-date-str{font-size:14px;color:var(--ink);display:block;}
+  .log-sub{font-size:10px;color:var(--rust);opacity:.55;font-style:italic;}
+  .log-by{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--gold);opacity:.8;}
+  .today-tag{color:var(--gold);font-size:9px;font-family:'JetBrains Mono',monospace;margin-left:6px;}
+  .log-actions{display:flex;gap:5px;flex-shrink:0;}
+  .log-btn{background:none;border:1px solid var(--mist);color:var(--mist);font-size:13px;width:28px;height:28px;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .log-btn.edit:active{border-color:var(--gold);color:var(--gold);}
+  .log-btn.del:active{border-color:var(--rust);color:var(--rust);}
+  .empty-log{text-align:center;padding:28px 0;font-style:italic;color:var(--mist);font-size:18px;}
+
+  .spinner-wrap{position:fixed;inset:0;background:var(--paper);z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .4s;}
+  .spinner-wrap.hidden{opacity:0;pointer-events:none;}
+  .spinner-title{font-size:28px;font-weight:300;color:var(--ink);}
+  .spinner-sub{font-size:12px;font-family:'JetBrains Mono',monospace;letter-spacing:2px;color:var(--gold);}
+  .spinner{width:32px;height:32px;border:2px solid var(--mist);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:var(--paper);padding:11px 22px;font-family:'JetBrains Mono',monospace;font-size:11px;transition:transform .3s ease;z-index:400;white-space:nowrap;border-left:3px solid var(--gold);}
+  .toast.show{transform:translateX(-50%) translateY(0);}
+
+  .complete-banner{display:none;margin:0 24px 20px;padding:18px;background:var(--done);color:#fff;text-align:center;}
+  .complete-banner.show{display:block;}
+  .complete-banner h2{font-size:26px;font-weight:300;margin-bottom:4px;}
+  .complete-banner p{font-size:13px;opacity:.8;font-style:italic;}
+
+  .fab{position:fixed;bottom:24px;right:20px;width:42px;height:42px;border-radius:50%;background:var(--ink);color:var(--paper);border:none;font-size:15px;cursor:pointer;opacity:.4;z-index:100;}
+  .fab:active{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- NAME SCREEN -->
+<div class="name-screen" id="nameScreen">
+  <div class="ns-logo">Fast Tracker · 66 Days</div>
+  <h2>Who are you?</h2>
+  <p class="ns-intro">Enter your name once. Your fasts will be shared with your partner automatically.</p>
+  <div class="ns-field">
+    <label>Your Name</label>
+    <input type="text" id="nameInput" placeholder="e.g. Amjad" maxlength="20" autocomplete="off"
+      onkeydown="if(event.key==='Enter')saveName()"/>
+  </div>
+  <button class="ns-btn" onclick="saveName()">✦ Start Tracking</button>
+</div>
+
+<!-- LOADING -->
+<div class="spinner-wrap hidden" id="spinner">
+  <div class="spinner"></div>
+  <div class="spinner-title">Fast Tracker</div>
+  <div class="spinner-sub" id="spinnerSub">Loading…</div>
+</div>
+
+<!-- OFFLINE BANNER -->
+<div class="offline-banner" id="offlineBanner">
+  ⚠ Offline — changes saved locally, will sync when connected
+</div>
+
+<!-- APP -->
+<div class="sync-bar">
+  <div class="sync-dot" id="syncDot"></div>
+  <span id="syncLabel">Connecting…</span>
+</div>
+
+<div class="header">
+  <div class="title">66-Day Journey · Shared</div>
+  <h1>Fast Tracker</h1>
+  <div class="subtitle">Synced with your partner</div>
+</div>
+
+<div class="progress-section">
+  <div class="arc-wrap">
+    <svg viewBox="0 0 170 170" width="170" height="170">
+      <circle class="arc-bg" cx="85" cy="85" r="75"/>
+      <circle class="arc-fill" id="arcFill" cx="85" cy="85" r="75"
+        stroke-dasharray="471.24" stroke-dashoffset="471.24"/>
+    </svg>
+    <div class="arc-center">
+      <span class="arc-num" id="arcNum">0</span>
+      <span class="arc-label">of 66</span>
+    </div>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><span class="stat-val" id="statRemain">66</span><span class="stat-key">Remaining</span></div>
+    <div class="stat"><span class="stat-val" id="statStreak">0</span><span class="stat-key">Streak</span></div>
+    <div class="stat"><span class="stat-val" id="statPct">0%</span><span class="stat-key">Complete</span></div>
+  </div>
+</div>
+
+<div id="lastUpdate" class="last-update"></div>
+
+<div class="log-wrap">
+  <button class="btn-log" id="btnLog" onclick="logToday()">
+    <span id="btnText">✦ Log Today's Fast</span>
+  </button>
+  <button class="btn-secondary" onclick="openAddModal()">+ Add / Correct a Past Date</button>
+  <div class="date-display" id="dateDisplay"></div>
+</div>
+
+<div class="complete-banner" id="completeBanner">
+  <h2>🌙 All 66 Days Complete</h2>
+  <p>Masha'Allah — your journey is fulfilled</p>
+</div>
+
+<div class="section-label">Progress Grid</div>
+<div class="grid-wrap"><div class="grid" id="grid"></div></div>
+
+<div class="section-label">Fast Log</div>
+<div class="log-section"><div class="log-list" id="logList"></div></div>
+
+<button class="fab" onclick="changeName()" title="Change my name">✎</button>
+<div class="toast" id="toast"></div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target.id==='modalOverlay')closeModal()">
+  <div class="modal">
+    <div class="modal-tag" id="modalTag">Add a Fast</div>
+    <h2 id="modalTitle">Enter the date</h2>
+    <p class="modal-hint" id="modalHint">Select the fasting date.</p>
+    <label class="field-label">Date</label>
+    <input type="date" class="date-input" id="dateInput"/>
+    <div class="modal-actions">
+      <button class="btn-confirm" onclick="confirmModal()"><span id="confirmLabel">Add Fast</span></button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  YOUR FIREBASE URL — permanent, no expiry
+// ══════════════════════════════════════════
+const FB_URL   = 'https://fasting-tracking-default-rtdb.firebaseio.com';
+const TOTAL    = 66;
+const NAME_KEY = 'ft_name_final';
+const CACHE_KEY= 'ft_cache_final';
+
+// ── STATE
+let STATE    = { entries:[], updatedBy:'', updatedAt:'' };
+let lastTs   = '';
+let pollTimer= null;
+let isOnline = true;
+let pendingSync = false;  // true if we have local changes not yet synced
+
+// ── UTILS
+const fmt    = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today  = () => fmt(new Date());
+const fDate  = iso => new Date(iso+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+const fDay   = iso => new Date(iso+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long'});
+const sorted = () => [...STATE.entries].sort((a,b)=>a.date.localeCompare(b.date));
+const myName = () => localStorage.getItem(NAME_KEY)||'You';
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),3200);
+}
+function setSyncUI(state, label){
+  document.getElementById('syncDot').className='sync-dot '+state;
+  document.getElementById('syncLabel').textContent=label;
+}
+function setOffline(offline){
+  isOnline=!offline;
+  document.getElementById('offlineBanner').classList.toggle('show', offline);
+}
+
+function calcStreak(){
+  const ds=STATE.entries.map(e=>e.date).sort().reverse();
+  if(!ds.length) return 0;
+  let n=0, ref=new Date(); ref.setHours(0,0,0,0);
+  for(const d of ds){
+    const dt=new Date(d+'T00:00:00');
+    if(Math.round((ref-dt)/86400000)<=1){n++;ref=dt;}else break;
+  }
+  return n;
+}
+
+// ── LOCAL CACHE (backup for offline)
+function cacheLoad(){
+  try{ return JSON.parse(localStorage.getItem(CACHE_KEY))||{entries:[],updatedBy:'',updatedAt:''}; }
+  catch{ return {entries:[],updatedBy:'',updatedAt:''}; }
+}
+function cacheSave(d){ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }
+
+// ── FIREBASE
+async function fbRead(){
+  try{
+    const r = await fetch(`${FB_URL}/fasting.json`, { signal: AbortSignal.timeout(8000) });
+    if(!r.ok){
+      console.warn('Firebase read error:', r.status);
+      return { ok:false, status:r.status };
+    }
+    const data = await r.json();
+    return { ok:true, data: data||{entries:[],updatedBy:'',updatedAt:''} };
+  } catch(e){
+    console.warn('Firebase read failed:', e.message);
+    return { ok:false, err:e.message };
+  }
+}
+
+async function fbWrite(data){
+  try{
+    const r = await fetch(`${FB_URL}/fasting.json`, {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(8000)
+    });
+    return r.ok;
+  } catch(e){
+    console.warn('Firebase write failed:', e.message);
+    return false;
+  }
+}
+
+// ── LOAD
+async function loadData(){
+  setSyncUI('syncing', 'Loading…');
+  // Try Firebase first
+  const res = await fbRead();
+  if(res.ok){
+    setOffline(false);
+    // If Firebase is empty but we have local cache with data, push local to Firebase
+    const cached = cacheLoad();
+    if((!res.data.entries||res.data.entries.length===0) && cached.entries.length>0){
+      STATE = cached;
+      await fbWrite(STATE);
+    } else {
+      STATE = res.data;
+    }
+    lastTs = STATE.updatedAt||'';
+    cacheSave(STATE);
+    setSyncUI('synced', 'Synced ✓');
+  } else {
+    // Offline — use local cache
+    setOffline(true);
+    STATE = cacheLoad();
+    setSyncUI('offline', 'Offline — using local data');
+    if(res.status===401||res.status===403){
+      setSyncUI('error', 'Firebase rules blocked — update rules to: .read .write = true');
+      toast('⚠ Firebase blocked. Update rules in Firebase Console → Realtime Database → Rules');
+    }
+  }
+  render();
+}
+
+// ── SAVE
+async function saveData(){
+  cacheSave(STATE); // always save locally first
+  if(!navigator.onLine){
+    setOffline(true); pendingSync=true;
+    setSyncUI('offline','Saved locally — will sync when online');
+    return;
+  }
+  setSyncUI('syncing','Saving…');
+  const ok = await fbWrite(STATE);
+  if(ok){
+    lastTs=STATE.updatedAt||'';
+    pendingSync=false;
+    setOffline(false);
+    setSyncUI('synced','Synced ✓');
+  } else {
+    pendingSync=true;
+    setSyncUI('offline','Saved locally — sync pending');
+    toast('Saved on device — will sync when connected');
+  }
+}
+
+// ── POLL (check for partner updates every 15s, retry pending sync)
+function startPolling(){
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async()=>{
+    // If we have pending local changes, try to push them first
+    if(pendingSync){
+      const ok = await fbWrite(STATE);
+      if(ok){ pendingSync=false; setOffline(false); lastTs=STATE.updatedAt||''; setSyncUI('synced','Synced ✓'); toast('Sync restored ✓'); }
+      return;
+    }
+    // Otherwise poll for partner updates
+    const res = await fbRead();
+    if(!res.ok) return;
+    setOffline(false);
+    const rTs = res.data?.updatedAt||'';
+    if(rTs && rTs!==lastTs){
+      const prev = STATE.entries.length;
+      STATE=res.data; lastTs=rTs; cacheSave(STATE); render(); setSyncUI('synced','Synced ✓');
+      const who=STATE.updatedBy||'Partner', now=STATE.entries.length;
+      if(now>prev) toast(`${who} logged a new fast ✦`);
+      else if(now<prev) toast(`${who} removed an entry`);
+      else toast(`${who} updated an entry`);
+    }
+  }, 15000);
+}
+
+// Online/offline events
+window.addEventListener('online',  ()=>{ setOffline(false); if(pendingSync) saveData(); });
+window.addEventListener('offline', ()=>{ setOffline(true); setSyncUI('offline','Offline — changes saved locally'); });
+
+// ── RENDER
+function render(){
+  const sv=sorted(), count=sv.length, pct=Math.round((count/TOTAL)*100);
+  const circ=2*Math.PI*75;
+  document.getElementById('arcNum').textContent=count;
+  document.getElementById('arcFill').style.strokeDashoffset=circ*(1-count/TOTAL);
+  document.getElementById('statRemain').textContent=Math.max(0,TOTAL-count);
+  document.getElementById('statStreak').textContent=calcStreak();
+  document.getElementById('statPct').textContent=pct+'%';
+
+  const t=today(), has=STATE.entries.some(e=>e.date===t);
+  document.getElementById('btnLog').classList.toggle('done-today',has);
+  document.getElementById('btnText').textContent=has?'✓ Today Logged':'✦ Log Today\'s Fast';
+  document.getElementById('dateDisplay').textContent=fDate(t);
+
+  if(STATE.updatedBy&&STATE.updatedAt){
+    const d=new Date(STATE.updatedAt);
+    document.getElementById('lastUpdate').textContent=
+      `Last updated by ${STATE.updatedBy} · ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`;
+  } else document.getElementById('lastUpdate').textContent='';
+
+  const grid=document.getElementById('grid'); grid.innerHTML='';
+  for(let i=0;i<TOTAL;i++){
+    const c=document.createElement('div'); c.className='cell'; c.textContent=i+1;
+    const e=sv[i];
+    if(e){c.classList.add('completed');if(e.date===t)c.classList.add('today-cell');}
+    else if(i===count)c.classList.add('today-cell');
+    grid.appendChild(c);
+  }
+
+  const list=document.getElementById('logList'); list.innerHTML='';
+  if(!sv.length){list.innerHTML='<div class="empty-log">No fasts logged yet</div>';return;}
+  [...sv].reverse().forEach(e=>{
+    const idx=sv.findIndex(x=>x.date===e.date)+1, isT=e.date===t;
+    const el=document.createElement('div'); el.className='log-item';
+    el.innerHTML=`
+      <div class="log-day">${String(idx).padStart(2,'0')}</div>
+      <div class="log-meta">
+        <span class="log-date-str">${fDate(e.date)}${isT?'<span class="today-tag">TODAY</span>':''}</span>
+        <span class="log-sub">${fDay(e.date)}</span>
+        ${e.by?`<span class="log-by">logged by ${e.by}</span>`:''}
+      </div>
+      <div class="log-actions">
+        <button class="log-btn edit" onclick="openEditModal('${e.date}')">✎</button>
+        <button class="log-btn del" onclick="deleteEntry('${e.date}')">×</button>
+      </div>`;
+    list.appendChild(el);
+  });
+  document.getElementById('completeBanner').classList.toggle('show',count>=TOTAL);
+}
+
+// ── ACTIONS
+async function logToday(){
+  const t=today();
+  if(STATE.entries.some(e=>e.date===t)){toast('Already logged today ✓');return;}
+  if(STATE.entries.length>=TOTAL){toast('All 66 days complete! 🌙');return;}
+  const name=myName();
+  STATE.entries.push({date:t,by:name,ts:new Date().toISOString()});
+  STATE.updatedBy=name; STATE.updatedAt=new Date().toISOString();
+  toast(`Day ${sorted().findIndex(e=>e.date===t)+1} logged ✦`);
+  render(); await saveData();
+}
+
+async function deleteEntry(iso){
+  if(!confirm(`Remove fast on\n${fDate(iso)}?`)) return;
+  const name=myName();
+  STATE.entries=STATE.entries.filter(e=>e.date!==iso);
+  STATE.updatedBy=name; STATE.updatedAt=new Date().toISOString();
+  toast('Entry removed'); render(); await saveData();
+}
+
+let mMode='add', mIso=null;
+function openAddModal(){
+  mMode='add'; mIso=null;
+  document.getElementById('modalTag').textContent='Add a Fast';
+  document.getElementById('modalTitle').textContent='Enter the date';
+  document.getElementById('modalHint').textContent='Add any fasting date.';
+  document.getElementById('confirmLabel').textContent='Add Fast';
+  document.getElementById('dateInput').value=today();
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function openEditModal(iso){
+  mMode='edit'; mIso=iso;
+  document.getElementById('modalTag').textContent='Edit Entry';
+  document.getElementById('modalTitle').textContent='Correct the date';
+  document.getElementById('modalHint').textContent=`Current: ${fDate(iso)}`;
+  document.getElementById('confirmLabel').textContent='Save Correction';
+  document.getElementById('dateInput').value=iso;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('open');}
+
+async function confirmModal(){
+  const val=document.getElementById('dateInput').value;
+  if(!val){toast('Please pick a date');return;}
+  const name=myName();
+  if(mMode==='add'){
+    if(STATE.entries.some(e=>e.date===val)){toast('Already logged');return;}
+    STATE.entries.push({date:val,by:name,ts:new Date().toISOString()});
+    toast(`Day ${sorted().findIndex(e=>e.date===val)+1} added — ${fDate(val)}`);
+  } else {
+    if(val!==mIso&&STATE.entries.some(e=>e.date===val)){toast('Already logged');return;}
+    STATE.entries=STATE.entries.filter(e=>e.date!==mIso);
+    STATE.entries.push({date:val,by:name,ts:new Date().toISOString()});
+    toast(`Corrected to ${fDate(val)}`);
+  }
+  STATE.updatedBy=name; STATE.updatedAt=new Date().toISOString();
+  closeModal(); render(); await saveData();
+}
+
+// ── NAME
+function saveName(){
+  const v=document.getElementById('nameInput').value.trim();
+  if(!v){document.getElementById('nameInput').focus();return;}
+  localStorage.setItem(NAME_KEY,v);
+  document.getElementById('nameScreen').classList.add('hidden');
+  startApp();
+}
+function changeName(){
+  const n=prompt('Change your name:',myName());
+  if(n&&n.trim()) localStorage.setItem(NAME_KEY,n.trim());
+}
+
+// ── INIT
+async function startApp(){
+  document.getElementById('spinner').classList.remove('hidden');
+  await loadData();
+  document.getElementById('spinner').classList.add('hidden');
+  startPolling();
+}
+
+// Boot — clean old keys
+['ft_username_v1','ftr4_mode','ftr4_name','ftr4_fb_url','ftr3_name','ftr3_bin','ftr3_key',
+ 'ft2_name','ft_name','fast_tracker_66v1'].forEach(k=>localStorage.removeItem(k));
+
+if(localStorage.getItem(NAME_KEY)){
+  document.getElementById('nameScreen').classList.add('hidden');
+  startApp();
+}
+</script>
+</body>
+</html>
